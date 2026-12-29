@@ -1,0 +1,383 @@
+% print version: internal notes stripped
+
+% ============================================================================
+%  refs_verified.bib
+%
+%  EVERY entry carries a STATUS note.  Do not submit with any entry still
+%  marked NEEDS-CHECK.  Do not add an entry to this file without checking it
+%  against DBLP, Crossref, or the publisher page first.
+%
+%  STATUS = VERIFIED   : authors, title, venue, year, pages/DOI confirmed
+%                        against a primary or authoritative secondary source.
+%  STATUS = NEEDS-CHECK: believed correct but not confirmed in this session.
+%                        Confirm the DOI before submission.
+% ============================================================================
+
+% ---------------------------------------------------------------------------
+% A.  Leakage assessment methodology  -- the core of the reframed paper
+% ---------------------------------------------------------------------------
+
+@inproceedings{standaert2018welch,
+  author    = {Fran\c{c}ois-Xavier Standaert},
+  title     = {How (Not) to Use {W}elch's {T}-Test in Side-Channel Security
+               Evaluations},
+  booktitle = {Smart Card Research and Advanced Applications (CARDIS 2018)},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {11389},
+  pages     = {65--79},
+  publisher = {Springer},
+  year      = {2019},
+  doi       = {10.1007/978-3-030-15462-2_5}
+}
+
+@inproceedings{schneider2015roadmap,
+  author    = {Tobias Schneider and Amir Moradi},
+  title     = {Leakage Assessment Methodology --- A Clear Roadmap for
+               Side-Channel Evaluations},
+  booktitle = {Cryptographic Hardware and Embedded Systems (CHES 2015)},
+  pages     = {495--513},
+  year      = {2015}
+}
+
+@inproceedings{ding2017sound,
+  author    = {A. Adam Ding and Liwei Zhang and Fran\c{c}ois Durvaux and
+               Fran\c{c}ois-Xavier Standaert and Yunsi Fei},
+  title     = {Towards Sound and Optimal Leakage Detection Procedure},
+  booktitle = {Smart Card Research and Advanced Applications (CARDIS 2017)},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {10728},
+  pages     = {105--122},
+  publisher = {Springer},
+  year      = {2018},
+  doi       = {10.1007/978-3-319-75208-2_7}
+}
+
+@inproceedings{durvaux2016poi,
+  author    = {Fran\c{c}ois Durvaux and Fran\c{c}ois-Xavier Standaert},
+  title     = {From Improved Leakage Detection to the Detection of Points of
+               Interests in Leakage Traces},
+  booktitle = {Advances in Cryptology --- EUROCRYPT 2016, Part I},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {9665},
+  pages     = {240--262},
+  publisher = {Springer},
+  year      = {2016},
+  doi       = {10.1007/978-3-662-49890-3_10}
+}
+
+% ---------------------------------------------------------------------------
+% B.  Evaluation metrics and masking theory
+% ---------------------------------------------------------------------------
+
+@inproceedings{standaert2009unified,
+  author    = {Fran\c{c}ois-Xavier Standaert and Tal G. Malkin and Moti Yung},
+  title     = {A Unified Framework for the Analysis of Side-Channel Key
+               Recovery Attacks},
+  booktitle = {Advances in Cryptology --- EUROCRYPT 2009},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {5479},
+  pages     = {443--461},
+  publisher = {Springer},
+  year      = {2009},
+  doi       = {10.1007/978-3-642-01001-9_26}
+}
+
+@inproceedings{duc2015concrete,
+  author    = {Alexandre Duc and Sebastian Faust and
+               Fran\c{c}ois-Xavier Standaert},
+  title     = {Making Masking Security Proofs Concrete --- or How to Evaluate
+               the Security of Any Leaking Device},
+  booktitle = {Advances in Cryptology --- EUROCRYPT 2015},
+  publisher = {Springer},
+  year      = {2015},
+  doi       = {10.1007/978-3-662-46800-5_16}
+}
+
+@inproceedings{grosso2018tight,
+  author    = {Vincent Grosso and Fran\c{c}ois-Xavier Standaert},
+  title     = {Masking Proofs Are Tight and How to Exploit It in Security
+               Evaluations},
+  booktitle = {Advances in Cryptology --- EUROCRYPT 2018},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {10821},
+  pages     = {385--412},
+  publisher = {Springer},
+  year      = {2018},
+  doi       = {10.1007/978-3-319-78375-8_13}
+}
+
+@inproceedings{standaert2010world,
+  author    = {Fran\c{c}ois-Xavier Standaert and Nicolas Veyrat-Charvillon and
+               Elisabeth Oswald and Benedikt Gierlichs and Marcel Medwed and
+               Markus Kasper and Stefan Mangard},
+  title     = {The World Is Not Enough: Another Look on Second-Order {DPA}},
+  booktitle = {Advances in Cryptology --- ASIACRYPT 2010},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {6477},
+  pages     = {112--129},
+  publisher = {Springer},
+  year      = {2010},
+  doi       = {10.1007/978-3-642-17373-8_7}
+}
+
+@inproceedings{veyrat2012shuffling,
+  author    = {Nicolas Veyrat-Charvillon and Marcel Medwed and
+               St\'{e}phanie Kerckhof and Fran\c{c}ois-Xavier Standaert},
+  title     = {Shuffling against Side-Channel Attacks: A Comprehensive Study
+               with Cautionary Note},
+  booktitle = {Advances in Cryptology --- ASIACRYPT 2012},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {7658},
+  pages     = {740--757},
+  publisher = {Springer},
+  year      = {2012},
+  doi       = {10.1007/978-3-642-34961-4_44}
+}
+
+@article{hermelink2023belief,
+  author  = {Julius Hermelink and Silvan Streit and Emanuele Strieder and
+             Katharina Thieme},
+  title   = {Adapting Belief Propagation to Counter Shuffling of {NTT}s},
+  journal = {IACR Transactions on Cryptographic Hardware and Embedded Systems},
+  volume  = {2023},
+  number  = {1},
+  pages   = {60--88},
+  year    = {2023},
+  doi     = {10.46586/tches.v2023.i1.60-88}
+}
+
+@inproceedings{herbst2006aes,
+  author    = {Christoph Herbst and Elisabeth Oswald and Stefan Mangard},
+  title     = {An {AES} Smart Card Implementation Resistant to Power Analysis
+               Attacks},
+  booktitle = {Applied Cryptography and Network Security (ACNS 2006)},
+  pages     = {239--252},
+  publisher = {Springer},
+  year      = {2006},
+  doi       = {10.1007/11767480_16}
+}
+
+@inproceedings{decnudde2015higher,
+  author    = {Thomas De Cnudde and Beg{\"u}l Bilgin and Oscar Reparaz and
+               Ventzislav Nikov and Svetla Nikova},
+  title     = {Higher-Order Threshold Implementation of the {AES} {S}-Box},
+  booktitle = {Smart Card Research and Advanced Applications (CARDIS 2015)},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {9514},
+  pages     = {259--272},
+  publisher = {Springer},
+  year      = {2016}
+}
+
+@inproceedings{brier2004cpa,
+  author    = {Eric Brier and Christophe Clavier and Francis Olivier},
+  title     = {Correlation Power Analysis with a Leakage Model},
+  booktitle = {Cryptographic Hardware and Embedded Systems (CHES 2004)},
+  year      = {2004}
+}
+
+% ---------------------------------------------------------------------------
+% C.  Side-channel analysis of homomorphic and lattice-based encryption
+% ---------------------------------------------------------------------------
+
+@inproceedings{pace2025hhe,
+  author    = {Pierugo Pace and Herv\'{e} Pelletier and Serge Vaudenay},
+  title     = {Hybrid Homomorphic Encryption Resistance to Side-Channel
+               Attacks},
+  booktitle = {CASCADE 2025},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {15952},
+  pages     = {235--260},
+  publisher = {Springer},
+  year      = {2026}
+}
+
+@misc{ghaleb2025sca,
+  author       = {Baraq Ghaleb and William J. Buchanan},
+  title        = {Side Channel Analysis in Homomorphic Encryption},
+  howpublished = {Cryptology ePrint Archive, Paper 2025/867},
+  year         = {2025}
+}
+
+@inproceedings{primas2017single,
+  author    = {Robert Primas and Peter Pessl and Stefan Mangard},
+  title     = {Single-Trace Side-Channel Attacks on Masked Lattice-Based
+               Encryption},
+  booktitle = {Cryptographic Hardware and Embedded Systems (CHES 2017)},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {10529},
+  pages     = {513--533},
+  publisher = {Springer},
+  year      = {2017},
+  doi       = {10.1007/978-3-319-66787-4_25}
+}
+
+@inproceedings{aydin2022reveal,
+  author    = {Furkan Aydin and Emre Karabulut and Seetal Potluri and
+               Erdem Alkim and Aydin Aysu},
+  title     = {{RevEAL}: Single-Trace Side-Channel Leakage of the {SEAL}
+               Homomorphic Encryption Library},
+  booktitle = {Design, Automation and Test in Europe (DATE 2022)},
+  pages     = {1527--1532},
+  year      = {2022},
+  doi       = {10.23919/DATE54114.2022.9774724}
+}
+
+@inproceedings{aydin2022exposing,
+  author    = {Furkan Aydin and Aydin Aysu},
+  title     = {Exposing Side-Channel Leakage of {SEAL} Homomorphic Encryption
+               Library},
+  booktitle = {Workshop on Attacks and Solutions in Hardware Security
+               (ASHES@CCS 2022)},
+  pages     = {95--100},
+  year      = {2022}
+}
+
+@article{aydin2024leaking,
+  author  = {Furkan Aydin and Aydin Aysu},
+  title   = {Leaking Secrets in Homomorphic Encryption with Side-Channel
+             Attacks},
+  journal = {Journal of Cryptographic Engineering},
+  volume  = {14},
+  number  = {2},
+  pages   = {241--251},
+  year    = {2024},
+  doi     = {10.1007/s13389-023-00340-2}
+}
+
+% ---------------------------------------------------------------------------
+% D.  Homomorphic encryption schemes
+% ---------------------------------------------------------------------------
+
+@misc{fan2012bfv,
+  author       = {Junfeng Fan and Frederik Vercauteren},
+  title        = {Somewhat Practical Fully Homomorphic Encryption},
+  howpublished = {Cryptology ePrint Archive, Paper 2012/144},
+  year         = {2012}
+}
+
+@inproceedings{brakerski2012bfv,
+  author    = {Zvika Brakerski},
+  title     = {Fully Homomorphic Encryption without Modulus Switching from
+               Classical {GapSVP}},
+  booktitle = {Advances in Cryptology --- CRYPTO 2012},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {7417},
+  pages     = {868--886},
+  publisher = {Springer},
+  year      = {2012},
+  doi       = {10.1007/978-3-642-32009-5_50}
+}
+
+% ---------------------------------------------------------------------------
+% E.  Calibrated leakage simulators -- needed for the Q1 upgrade path
+% ---------------------------------------------------------------------------
+
+@inproceedings{mccann2017elmo,
+  author    = {Dave McCann and Elisabeth Oswald and Carolyn Whitnall},
+  title     = {Towards Practical Tools for Side Channel Aware Software
+               Engineering: `Grey Box' Modelling for Instruction Leakages},
+  booktitle = {26th USENIX Security Symposium (USENIX Security 17)},
+  pages     = {199--216},
+  publisher = {USENIX Association},
+  address   = {Vancouver, BC},
+  year      = {2017}
+}
+
+@inproceedings{shelton2021rosita,
+  author    = {Madura A. Shelton and Niels Samwel and Lejla Batina and
+               Francesco Regazzoni and Markus Wagner and Yuval Yarom},
+  title     = {Rosita: Towards Automatic Elimination of Power-Analysis
+               Leakage in Ciphers},
+  booktitle = {Network and Distributed System Security Symposium (NDSS 2021)},
+  publisher = {The Internet Society},
+  year      = {2021},
+  doi       = {10.14722/ndss.2021.23137}
+}
+
+@inproceedings{shelton2021rositapp,
+  author    = {Madura A. Shelton and {\L}ukasz Chmielewski and Niels Samwel and
+               Markus Wagner and Lejla Batina and Yuval Yarom},
+  title     = {Rosita++: Automatic Higher-Order Leakage Elimination from
+               Cryptographic Code},
+  booktitle = {ACM SIGSAC Conference on Computer and Communications Security
+               (CCS 2021)},
+  pages     = {685--699},
+  year      = {2021}
+}
+
+% ---------------------------------------------------------------------------
+%  STILL TO ADD (each must be verified before inclusion):
+%   - Goodwill, Jun, Jaffe, Rohatgi: the original TVLA paper, NIST NIAT 2011
+%   - Chari, Jutla, Rao, Rohatgi: masking, CRYPTO 1999
+%   - Prouff, Rivain: masking security proof, EUROCRYPT 2013
+%   - Veyrat-Charvillon, Medwed, Kerckhof, Standaert: shuffling, ASIACRYPT 2012
+%   - Mangard, Oswald, Popp: Power Analysis Attacks (book), Springer 2007
+%   - Bronchain, Standaert: breaking masked implementations
+%   - Asharov et al.: threshold FHE and noise smudging, EUROCRYPT 2012
+%   - Mouchet et al.: multiparty homomorphic encryption
+%   - Cheon et al.: CKKS, ASIACRYPT 2017
+%   - Reparaz et al.: consolidating masking schemes, CRYPTO 2015
+% ---------------------------------------------------------------------------
+
+% ---------------------------------------------------------------------------
+% F.  Added in the second verification pass
+% ---------------------------------------------------------------------------
+
+@inproceedings{kocher1999dpa,
+  author    = {Paul C. Kocher and Joshua Jaffe and Benjamin Jun},
+  title     = {Differential Power Analysis},
+  booktitle = {Advances in Cryptology --- CRYPTO 1999},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {1666},
+  pages     = {388--397},
+  publisher = {Springer},
+  year      = {1999},
+  doi       = {10.1007/3-540-48405-1_25}
+}
+
+@inproceedings{goodwill2011testing,
+  author    = {Gilbert Goodwill and Benjamin Jun and Josh Jaffe and
+               Pankaj Rohatgi},
+  title     = {A Testing Methodology for Side Channel Resistance Validation},
+  booktitle = {NIST Non-Invasive Attack Testing Workshop},
+  year      = {2011}
+}
+
+@inproceedings{oflynn2014chipwhisperer,
+  author    = {Colin O'Flynn and Zhizhang David Chen},
+  title     = {{ChipWhisperer}: An Open-Source Platform for Hardware Embedded
+               Security Research},
+  booktitle = {Constructive Side-Channel Analysis and Secure Design
+               (COSADE 2014)},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {8622},
+  pages     = {243--260},
+  publisher = {Springer},
+  year      = {2014}
+}
+
+@inproceedings{reparaz2016flawed,
+  author    = {Oscar Reparaz},
+  title     = {Detecting Flawed Masking Schemes with Leakage Detection Tests},
+  booktitle = {Fast Software Encryption (FSE 2016)},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {9783},
+  pages     = {204--222},
+  publisher = {Springer},
+  year      = {2016},
+  doi       = {10.1007/978-3-662-52993-5_11}
+}
+
+@inproceedings{papagiannopoulos2017gap,
+  author    = {Kostas Papagiannopoulos and Nikita Veshchikov},
+  title     = {Mind the Gap: Towards Secure 1st-Order Masking in Software},
+  booktitle = {Constructive Side-Channel Analysis and Secure Design
+               (COSADE 2017)},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {10348},
+  pages     = {282--297},
+  publisher = {Springer},
+  year      = {2017},
+  doi       = {10.1007/978-3-319-64647-3_17}
+}

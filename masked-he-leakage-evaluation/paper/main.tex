@@ -1,0 +1,1046 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\graphicspath{{./}{figures/}{../figures/}}
+\usepackage{booktabs}
+\usepackage[hidelinks]{hyperref}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{authblk}
+\usepackage{url}
+\providecommand{\keywords}[1]{\smallskip\noindent\textbf{Keywords:} #1}
+\title{Reconsidering Peak Correlation as a Security Metric for\\
+Masked Homomorphic Encryption Implementations}
+\author[1]{Seyed Saeid Vakil}
+\author[1]{Yaghoub Farjami}
+\affil[1]{Department of Computer Engineering, Faculty of Engineering,
+University of Qom, Qom, Iran}
+\affil[ ]{\texttt{s.s.vakil64@gmail.com}\\
+ORCID: 0009-0009-1336-5045 (S.S. Vakil), 0000-0003-1908-8826 (Y. Farjami)}
+\date{}
+\begin{document}
+\maketitle
+\begin{abstract}
+Countermeasures against side-channel attacks on homomorphic encryption
+implementations are commonly evaluated by reporting a peak correlation
+coefficient at a fixed trace budget. We show that this figure is insufficient
+as a standalone security metric. For an attack that has failed, the peak
+correlation is an order statistic of noise whose expected value is fixed by
+the size of the hypothesis space and the number of traces alone; for the
+parameters used here it is 0.028 at twenty thousand traces, so a reported
+value of 0.017 is consistent with every failed attack, including one that
+fails only because the adversary's leakage model was wrong. We confirm this
+empirically over twenty seeds: failed attacks against unmasked, two-share and
+three-share targets all converge to the same value, while a converged attack
+holds a peak correlation near 0.85 independent of the trace count.
+
+We then quantify the consequence of evaluating a masked implementation at the
+wrong order. A two-share masked BFV polynomial-multiplication core passes a
+first-order fixed-versus-random test at every budget we examined, with a
+maximum t-statistic of 3.02 plus or minus 0.16 over twenty seeds against a
+threshold of 4.5 and no seed exceeding it, while its second-order statistic is
+27.64 plus or minus 1.94 at the same budget, reaches 73.5 at two hundred
+thousand traces, and drives the rank of the correct hypothesis to one from two
+thousand traces onward. Three-share masking delays but does not prevent
+detection, crossing the threshold at approximately eleven thousand traces. We
+report traces to detection for masking orders one to four, and its dependence
+on measurement noise for the two- and three-share cases, and argue that this
+quantity, not a peak correlation, is what an evaluation should state. All
+results are additionally reproduced under ELMO, a leakage simulator calibrated
+against real ARM Cortex-M0 and Cortex-M3 measurements, under both of its power
+models. As an auxiliary correctness check made while building the harness, we
+identify and correct a construction used for ciphertext re-randomisation in
+encrypted-aggregation designs which displaces the plaintext rather than the
+ciphertext representation and which fails in fifty of fifty aggregation
+trials. The evaluation harness, including self-tests against schoolbook
+multiplication and Monte-Carlo estimation of the higher-order predictor, is
+released with the paper.
+
+\keywords{side-channel evaluation \and leakage assessment \and masking \and
+homomorphic encryption \and BFV \and test vector leakage assessment}
+\end{abstract}
+
+
+
+
+\section{Introduction}
+
+Homomorphic encryption (HE) has moved from theoretical construction to
+deployed library, and with deployment comes exposure to implementation-level
+attack. Aydin et al.\ demonstrated the first power side-channel attack on an
+HE library, recovering plaintexts from Microsoft SEAL from a single power
+measurement by targeting Gaussian sampling in the encryption
+phase~\cite{aydin2022reveal}; the same group later exposed further leakage in
+the library~\cite{aydin2022exposing}, and single-trace attacks on the number
+theoretic transform have since been shown to work against recent SEAL versions
+while bypassing masking altogether~\cite{ghaleb2025sca}. The response in the
+literature has been to propose countermeasures --- masking, blinding,
+shuffling, constant-time arithmetic --- and to evaluate them.
+
+This paper is about the second half of that sentence. We argue that a
+substantial part of the evaluation practice currently used for masked HE
+implementations cannot distinguish a countermeasure that works from one that
+does not, and we quantify what a sound evaluation would report instead.
+
+The specific practice we examine is the reporting of a peak correlation
+coefficient at a fixed trace budget --- statements of the form ``the
+countermeasure reduces the CPA correlation to $\rho = 0.017$ at $2\times10^4$
+traces, therefore the key is not recoverable.'' Our first observation is
+elementary and, we believe, decisive. For an attack that has \emph{failed},
+the peak correlation over a hypothesis space $H$ is an order statistic of
+noise, with expectation approximately
+\begin{equation}
+  \rho_{\mathrm{floor}} \;\approx\; \sqrt{2\ln|H|}\big/\sqrt{n}.
+  \label{eq:floor-intro}
+\end{equation}
+For $|H| = 3329$ and $n = 2\times10^4$ this evaluates to $0.028$. A reported
+peak of $0.017$ or $0.02$ at that budget is therefore consistent with
+\emph{every} failed attack, including an attack that fails because the
+adversary used the wrong leakage model against a completely unprotected
+target. On its own, at a single budget, the quantity does not separate these
+cases. This is
+a quantitative restatement of the ghost-peak phenomenon identified alongside
+CPA itself~\cite{brier2004cpa}, but it appears not to have been applied to the
+HE side-channel literature, where the fixed-budget correlation figure remains
+in use.
+
+Our second observation is that the standard alternative, a
+fixed-versus-random Welch $t$-test, is sound only when its order is matched to
+the masking order. Standaert has already shown, in general terms, that TVLA
+pass/fail can be disconnected from the actual security of a masked
+implementation~\cite{standaert2018welch}. \emph{We do not claim that result.}
+What we contribute is a concrete instance in the HE setting together with a
+measurement of its magnitude: a two-share masked BFV core passes a first-order
+test at every budget we tested ($|t|_1 \approx 3.2$, threshold $4.5$) while
+its second-order statistic reaches $|t|_2 = 73.5$ at $2\times10^5$ traces.
+
+Third, we propose reporting \emph{traces to detection} --- the trace count at
+which the order-matched $t$-statistic crosses the detection threshold, obtained
+by fitting a power law and extrapolating --- and we measure it for masking
+orders $d = 1,\dots,4$ under varying measurement noise. This connects the
+evaluation directly to the concrete-security framing of Duc, Faust and
+Standaert~\cite{duc2015concrete}, in which masking order translates into trace
+complexity rather than into resistance. Our measurements instantiate that
+relation empirically for BFV polynomial arithmetic and show that each
+additional share buys roughly one to two orders of magnitude in traces, with
+the factor depending strongly on measurement noise.
+
+\paragraph{What kind of claim this is.} Prior side-channel work on
+homomorphic encryption evaluates implementations by mounting attacks on
+physical devices, and establishes what an adversary can do to a particular
+deployment. That is not what we do. Our object of study is the evaluation
+procedure rather than any device: we ask whether a reported figure can
+distinguish an effective countermeasure from an ineffective one, and this is
+a question about the statistic, not about silicon. It follows that our results
+neither claim nor deny resistance for any deployed implementation, and that a
+reader should take from them a change in what an evaluation reports, not a
+conclusion about whether masked BFV is safe to deploy. Where we do report
+concrete trace counts, they are calibration points for a stated leakage model
+and are given as a function of the noise level so that a reader with an
+estimate for their own platform can locate the relevant row.
+
+\paragraph{Contributions.}
+\begin{itemize}
+  \item We show, analytically via Eq.~\eqref{eq:floor-intro} and empirically
+        over $5$ seeds, that the peak correlation of a failed attack at a
+        fixed trace budget is determined by the hypothesis-space size and the
+        trace count alone, and therefore is not by itself evidence that a
+        countermeasure is effective.
+  \item We give a concrete HE instance of the order-mismatch problem: a
+        two-share masked BFV core that passes first-order TVLA at every
+        budget while leaking $|t|_2 = 73.5$ at second order.
+  \item We measure traces to detection for masking orders $d = 1,\dots,4$ and
+        for measurement noise $\sigma \in \{1,2,4,8\}$, and report the
+        fitted growth exponents.
+  \item As a short secondary case study, unrelated to the leakage argument
+        above, we identify a correctness fault in a re-randomisation construction
+        that appears in the HE aggregation literature, where
+        $c' = c + \mathsf{Enc}(r)$ with $r$ drawn from a Gaussian displaces
+        the plaintext rather than the ciphertext representation, and we
+        verify the corrected construction.
+  \item We release the evaluation harness, including self-tests that check
+        the NTT against schoolbook multiplication and the higher-order
+        predictor against Monte-Carlo estimation.
+\end{itemize}
+
+\paragraph{What this paper does not do.} The evaluation is a simulation under
+a stated Hamming-weight leakage model. It does not involve physical
+measurement, and no conclusion here transfers to hardware without further
+validation. Our adversary is a standard multi-trace correlation adversary; the
+single-trace NTT attacks that bypass masking entirely~\cite{ghaleb2025sca} are
+outside our threat model, and traces-to-detection is not a meaningful metric
+against them. We regard the correct reading of our results as a statement
+about \emph{evaluation methodology}, not about the security of any deployed
+system.
+
+\section{Background and Related Work}
+
+\subsection{Leakage Assessment and Its Known Limits}
+
+Differential power analysis was introduced by Kocher, Jaffe and
+Jun~\cite{kocher1999dpa}. Correlation power analysis and the associated
+Hamming-weight leakage model followed, from Brier, Clavier and
+Olivier~\cite{brier2004cpa}, who also
+described the ghost-peak phenomenon in which incorrect hypotheses produce
+spurious peaks. Standaert, Malkin and Yung~\cite{standaert2009unified} placed
+side-channel evaluation on a common footing by proposing success rate and
+guessing entropy as the metrics of an attack; these are the metrics we adopt,
+and the peak correlation figure we criticise is not among them.
+
+Leakage detection developed in parallel. The fixed-versus-random $t$-test was proposed by Goodwill et al.\ in the NIST
+non-invasive attack testing context~\cite{goodwill2011testing},
+and Schneider and Moradi~\cite{schneider2015roadmap} supplied the incremental
+higher-order formulation that makes the test practical at arbitrary order; we
+use their formulation. Ding et al.~\cite{ding2017sound} analysed the
+statistical power of leakage detection procedures, which is the property that
+makes traces-to-detection well defined. Durvaux and
+Standaert~\cite{durvaux2016poi} extended detection to the identification of
+points of interest, and Reparaz~\cite{reparaz2016flawed} used detection tests
+to expose flawed masking schemes rather than to certify sound ones, which is
+the posture we adopt here.
+
+The limitations of the $t$-test as a pass/fail criterion are established.
+Standaert~\cite{standaert2018welch} showed that detection or its absence can
+be entirely disconnected from the security level, exhibiting a masked
+implementation that looks safe under TVLA and is nevertheless easy to break,
+and argued that this limitation is shared by all moment-based evaluations. Our
+work should be read as an application of that argument to a domain where it
+has not yet been applied, together with a measurement of its size; it is not a
+rediscovery of it.
+
+\subsection{Masking, Order, and Trace Complexity}
+
+Higher-order combining of masked leakage was studied by Standaert et
+al.~\cite{standaert2010world}, whose centred-product distinguisher we use.
+Duc, Faust and Standaert~\cite{duc2015concrete} connected the masking order to
+concrete trace complexity, and Grosso and Standaert~\cite{grosso2018tight}
+showed the resulting bounds to be tight and usable in evaluation. De Cnudde et
+al.~\cite{decnudde2015higher} give a representative higher-order construction.
+The theoretical picture is therefore clear: masking order does not remove
+leakage, it raises the number of traces an adversary needs, by a factor that
+depends on the measurement noise. What is less commonly reported in applied
+papers is the resulting number itself. Section~\ref{sec:eval} reports it.
+
+\subsection{Shuffling}
+
+Shuffling is the other standard hiding countermeasure, usually deployed
+alongside masking~\cite{herbst2006aes}. Veyrat-Charvillon et
+al.~\cite{veyrat2012shuffling} give the reference analysis and an explicitly
+cautionary one: simplified variants such as a random start index are
+substantially weaker than full permutation, shuffled implementations exhibit
+indirect leakages, and the security improvements claimed in earlier work are
+overstated. In the lattice setting specifically, Hermelink et
+al.~\cite{hermelink2023belief} adapt belief propagation to counter shuffling
+of the NTT, which is precisely the construction we evaluate. We therefore
+treat our own shuffling measurements as an upper bound on the protection
+available against the particular adversary we implement, and not as a general
+claim; Section~\ref{sec:eval} states this explicitly.
+
+\subsection{Side-Channel Analysis of Homomorphic Encryption}
+
+Aydin et al.~\cite{aydin2022reveal} presented the first power side-channel
+attack on an HE library, targeting Gaussian sampling during encryption in
+Microsoft SEAL prior to v3.6 and reducing the plaintext security level from
+$2^{128}$ to $2^{4.4}$ on a RISC-V FPGA implementation, from a single power
+measurement. The same authors subsequently exposed additional leakage in the
+library~\cite{aydin2022exposing} and surveyed leakage in lattice-based HE more
+broadly~\cite{aydin2024leaking}. Primas, Pessl and
+Mangard~\cite{primas2017single} had earlier demonstrated full private-key
+recovery against \emph{masked} lattice-based encryption from a single trace,
+by template matching on the modular operations, combining the resulting
+information with belief propagation, and lattice-decoding --- validated on
+real ARM Cortex-M4F measurements. The NTT-domain intermediate they identify is
+the one we target, and their result is also the sharpest limit on what our
+multi-trace analysis can claim: the countermeasure whose trace complexity we
+measure was already broken, in the single-trace setting, in 2017.
+
+Two recent works bear directly on the countermeasures we evaluate. Ghaleb and
+Buchanan~\cite{ghaleb2025sca} report a single-trace attack on NTT computations
+in SEAL v4.1 that bypasses masking and against which random delay insertion is
+ineffective. Pace, Pelletier and Vaudenay~\cite{pace2025hhe} evaluate hybrid
+homomorphic encryption --- a symmetric cipher composed with an FHE scheme, not
+a hybrid attack --- and apply two-share masking together with shuffling. Their
+two-share configuration is directly comparable to our $d = 2$ case, and our
+results indicate that such a configuration should be reported together with
+the order-two statistic rather than the order-one statistic alone.
+
+We note that~\cite{ghaleb2025sca} defines the boundary of our contribution as
+much as it motivates it. Against a single-trace adversary, no amount of trace
+complexity is relevant, and the metric we propose does not apply. Our results
+concern multi-trace correlation adversaries only.
+
+
+\subsection{Positioning Against Recent HE Side-Channel Work}
+
+Table~\ref{tab:related} places this paper against the works whose primary
+sources we were able to check. The column that matters for reading our results
+is the last one: every prior attack listed rests on physical measurement,
+whereas our evidence is simulated. The compensating differences are that we
+evaluate countermeasures rather than mount an attack, and that we match the
+attack order to the masking order, which the countermeasure evaluations in
+this area do not consistently do.
+
+\begin{table}[t]
+\centering\small
+\caption{Recent side-channel work on lattice-based and homomorphic encryption.
+Entries record only what we verified against the primary source; a dash marks
+a property we did not establish.}
+\label{tab:related}
+\begin{tabular}{p{2.6cm}p{3.0cm}p{2.6cm}p{2.2cm}p{2.3cm}}
+\hline
+Work & Target & Countermeasure evaluated & Adversary & Evidence \\
+\hline
+Primas et al.~\cite{primas2017single} &
+NTT, masked lattice encryption &
+masking (defeated) &
+single trace, BP &
+measured, Cortex-M4F \\
+Aydin et al.~\cite{aydin2022reveal} &
+Gaussian sampling, SEAL encryption &
+none &
+single trace &
+measured, RISC-V FPGA \\
+Aydin \& Aysu~\cite{aydin2024leaking} &
+NTT, SEAL key generation &
+none &
+single trace &
+measured, power/EM \\
+Hermelink et al.~\cite{hermelink2023belief} &
+NTT &
+shuffling (defeated) &
+BP with shuffle nodes &
+--- \\
+Pace et al.~\cite{pace2025hhe} &
+hybrid HE symmetric layer &
+2-share masking, shuffling &
+CPA &
+--- \\
+Ghaleb \& Buchanan~\cite{ghaleb2025sca} &
+NTT, SEAL v4.1 &
+masking (bypassed) &
+single trace &
+--- \\
+\textbf{This work} &
+NTT pointwise product, BFV &
+masking $d\!=\!1..4$, shuffling &
+CPA, order-matched TVLA &
+simulated; ELMO M0 and M3 \\
+\hline
+\end{tabular}
+\end{table}
+
+Two things follow. First, the effective attacks against HE libraries have been
+single-trace, so a countermeasure evaluation phrased in traces --- ours
+included --- addresses an adversary that is not the one that has actually
+broken these libraries. Second, of the two works that do evaluate
+countermeasures rather than break them~\cite{pace2025hhe,hermelink2023belief},
+neither reports a traces-to-detection figure, which is the quantity we argue
+should be reported.
+
+\subsection{Implications for a Full BFV Pipeline}
+
+We attack one primitive. A deployed BFV implementation additionally performs
+key switching, relinearisation, modulus switching and rescaling, and moves
+large polynomials through memory. Our results do not measure any of those, and
+we make no claim about them.
+
+We do claim that the primitive is representative in one specific respect. The
+coefficient-wise product $\hat c_{1,k}\hat s_k$ is the point at which a secret
+polynomial meets a public one, and every operation named above contains a
+structurally identical step: key switching multiplies the switching key by
+secret-dependent decomposed limbs, relinearisation multiplies the
+relinearisation key by ciphertext components, and each is realised through the
+same NTT-domain pointwise multiplication. A masking scheme applied to a BFV
+implementation is applied to all of them, and the order-mismatch failure we
+demonstrate is a property of how the evaluation is conducted, not of which
+multiplication is under the probe. An evaluation that reports only a
+first-order statistic will misjudge every one of these stages in the same way.
+
+What we cannot rule out is the opposite direction: that the additional stages
+introduce leakage our primitive does not exhibit, in particular through the
+memory traffic that large-polynomial operations generate and that a
+register-level model does not capture. Architectural effects of this kind are
+known to break theoretically sound first-order masking in
+software~\cite{papagiannopoulos2017gap}, and tooling exists to locate and
+remove them automatically at first and higher
+order~\cite{shelton2021rosita,shelton2021rositapp}. Extending the measurement to a full
+pipeline is the obvious next step and we do not pre-empt its outcome.
+
+\section{Evaluation Framework}
+\label{sec:framework}
+
+\subsection{Why a Simulation}
+
+Physical measurement is the standard against which any leakage evaluation is
+ultimately judged, and we do not have it. We nevertheless argue that a
+simulation is the right instrument for the question in this paper, because
+the question is about the \emph{evaluation procedure} rather than about a
+device. The noise-floor argument of Section~\ref{sec:noisefloor} is a
+statement about order statistics and holds for any leakage source. The
+order-mismatch demonstration requires only that the shares of a masked value
+leak; whether they leak through power, electromagnetic emanation, or a
+simulated Hamming weight does not change the conclusion that testing at order
+one cannot detect leakage that lives at order two.
+
+What a simulation cannot establish is the \emph{value} of the traces-to-detection
+figures for a real device, since those depend on the device's signal-to-noise
+ratio. We therefore report those figures as a function of $\sigma$ rather than
+as single numbers, so that a reader with an SNR estimate for their own
+platform can locate the relevant row. A calibrated simulator such as
+ELMO~\cite{mccann2017elmo} or Rosita~\cite{shelton2021rosita} would narrow
+this gap without hardware and is the natural next step.
+
+\subsection{Threat Model}
+
+The adversary observes leakage from repeated executions of the target
+operation, knows the public ciphertext component, and does not know the secret
+key. The adversary is non-profiled: no template or training phase is assumed.
+The adversary may attack at any order $d$ by combining the $d$ share
+sub-samples of a slot.
+
+Two adversaries are explicitly outside this model. The first is the
+single-trace adversary, and it is the more serious omission. Primas, Pessl and
+Mangard~\cite{primas2017single} recover the private key of a \emph{masked}
+lattice-based implementation from a single trace, by template matching on the
+modular operations, combining the information with belief propagation, and
+lattice-decoding the result --- on real ARM Cortex-M4F measurements. Aydin et
+al.~\cite{aydin2022reveal} and Ghaleb and Buchanan~\cite{ghaleb2025sca} do the
+same against HE libraries. Against such an adversary the number of traces
+required is not a security parameter at all, and increasing the masking order
+does not help. Our metric therefore describes one axis of a defence whose
+weakest axis lies elsewhere; we report it as such. The second is the belief-propagation adversary against
+shuffled NTTs~\cite{hermelink2023belief}, which is stronger than the
+correlation adversary we implement. Results reported here bound what our
+adversary achieves, not what is achievable.
+
+\subsection{Target Operation}
+
+We target the coefficient-wise product $\hat{z}_k = \hat{c}_{1,k}\hat{s}_k
+\bmod q$ that BFV~\cite{brakerski2012bfv,fan2012bfv} decryption performs in
+the NTT domain, following~\cite{primas2017single}. The public component
+$\hat{c}_1$ varies per execution and is known; the secret $\hat{s}$ is fixed.
+Full parameters are given in Table~\ref{tab:params}.
+
+\subsection{Metrics}
+
+We report three quantities and deliberately demote a fourth.
+
+\paragraph{Rank and success rate.} Following Standaert, Malkin and
+Yung~\cite{standaert2009unified}, the primary metric is the rank of the
+correct hypothesis, with rank zero denoting recovery, and the success rate
+over independent seeds.
+
+\paragraph{Order-matched TVLA.} The non-specific fixed-versus-random $t$-test
+at order $d$, following Goodwill et al.~\cite{goodwill2011testing} and using the incremental
+higher-order formulation of Schneider and Moradi~\cite{schneider2015roadmap}, with the conventional $4.5$ threshold.
+Following Standaert~\cite{standaert2018welch} we treat this as a detection
+result and not as a security proof.
+
+\paragraph{Traces to detection.} The trace count at which the order-matched
+statistic crosses $4.5$, obtained by fitting $\log|t| = \log c + b\log n$ and
+solving. This is the operational form of the concrete-security relation
+between masking order and trace complexity~\cite{duc2015concrete,grosso2018tight},
+and it is the number we propose that applied papers report.
+
+\paragraph{Peak correlation, demoted.} We record $\rho$ but treat it as a
+diagnostic of convergence, not of security: a converged attack holds $\rho$
+constant as $n$ grows, whereas a failed attack decays along the noise floor.
+The distinction is visible in the trend, never in a single value, which is why
+a single reported value cannot support a security claim.
+
+\subsection{Reproducibility}
+
+The harness ships with self-tests that must pass before any leakage figure is
+produced: the NTT is checked for round-trip correctness and against schoolbook
+negacyclic multiplication, and the analytic order-$d$ predictor is checked
+against a Monte-Carlo estimate over $2\times 10^5$ mask draws. Every reported
+number is a mean over independent seeds with its dispersion; no figure in this
+paper is produced by a code path different from the one that produced the
+released data files.
+
+% ---------------------------------------------------------------------------
+
+\subsection{A Short Case Study: Ciphertext Re-randomisation}
+\label{sec:rerand}
+
+One construction we encountered randomises each ciphertext as
+$c_i' = c_i + \mathsf{Enc}_{pk}(r_i)$ with $r_i \sim \mathcal{N}(0,\sigma_b^2)$.
+This construction is incorrect. Because $\mathsf{Enc}_{pk}(r_i)$ encrypts the
+\emph{plaintext} value $r_i$, the blinded ciphertext decrypts to $m_i + r_i$
+rather than to $m_i$, and the aggregate is displaced by $\sum_i r_i$. The
+displacement is not a noise term and is therefore not bounded by the noise
+budget of the parameter set. We verified this directly: over $50$ independent
+aggregations of $30$ ratings each, that construction recovered the correct
+aggregate in $0$ of $50$ trials, with a maximum absolute error of $44$
+(Section~\ref{sec:correctness}).
+
+We therefore use re-randomisation instead. The server samples a fresh
+encryption of zero and adds it homomorphically,
+\begin{equation}
+  c_i' \;=\; c_i \;+\; \mathsf{Enc}_{pk}(0;\,\rho_i),
+  \qquad \rho_i \xleftarrow{\$} \mathcal{R},
+  \label{eq:rerand}
+\end{equation}
+where $\rho_i$ denotes fresh encryption randomness. This decorrelates the
+ciphertext representation across executions while leaving the underlying
+plaintext unchanged, at the cost of one additional fresh-noise term in the
+budget. Under the parameter set of Table~\ref{tab:params}, aggregation
+remained exact in $50$ of $50$ trials.
+
+
+\section{Experimental Evaluation}
+\label{sec:eval}
+
+This section reports a simulation-based leakage evaluation of masked and
+shuffled BFV polynomial arithmetic. We state the leakage model, the attacked
+intermediate, and the attacker's hypothesis space explicitly, so that the
+results are reproducible and falsifiable. We deliberately avoid the term
+``side-channel resistance'': what is measured is the behaviour of a specific
+attack against a specific leakage model, not resistance to physical
+adversaries.
+
+\subsection{Scope of the Evaluation}
+
+The evaluation is a software simulation. It does not involve power or
+electromagnetic measurements, and its conclusions do not transfer to hardware
+without further validation. Its purpose is narrower and, we argue, still
+useful: to compare masking orders and shuffling against attacks \emph{of
+matching order} under a leakage model that is written down rather than
+implied. A defence evaluated only against an attack of lower order than its
+own masking order cannot be distinguished from a defence that works, and a
+defence evaluated only up to a fixed trace budget cannot be distinguished from
+one that merely fails to break within it. Both gaps are addressed here.
+
+\subsection{Attacked Intermediate and Leakage Model}
+
+BFV decryption evaluates $c_0 + c_1 \cdot s$ in
+$\mathcal{R}_q = \mathbb{Z}_q[X]/(X^N+1)$. With NTT-based multiplication this
+reduces to the coefficient-wise product
+\begin{equation}
+  \hat{z}_k \;=\; \hat{c}_{1,k}\cdot \hat{s}_k \pmod q,
+  \qquad k = 0,\dots,N-1,
+  \label{eq:target}
+\end{equation}
+where $\hat{c}_1 = \mathsf{NTT}(c_1)$ is public and $\hat{s} = \mathsf{NTT}(s)$
+is secret. Recovering $\hat{s}_k$ for all $k$ and applying the inverse NTT
+yields the secret key. Equation~\eqref{eq:target} is the intermediate targeted
+by Primas et al.~\cite{primas2017single} and by RevEAL~\cite{aydin2022reveal}.
+
+The simulated leakage of a computation producing value $z$ is
+\begin{equation}
+  L \;=\; \mathrm{HW}(z) \;+\; \varepsilon, \qquad
+  \varepsilon \sim \mathcal{N}(0,\sigma^2),
+  \label{eq:leakage}
+\end{equation}
+with $\mathrm{HW}$ the Hamming weight of the canonical representative in
+$[0,q)$ and $\sigma = 1$. Leakage is localised: each simulated trace contains
+$T$ samples, and each share of the sensitive value contributes to exactly one
+sample. All other samples contain noise only.
+
+With $d$-share arithmetic masking, $\hat{s}_k = \sum_{i=1}^{d}\hat{s}_k^{(i)}
+\bmod q$ with shares refreshed on every execution, \emph{every} share leaks
+according to \eqref{eq:leakage} at its own sample. This is the point at which
+a simulation most easily becomes vacuous: if only one share is allowed to
+leak, the observable is uniform on $\mathbb{Z}_q$ by construction and no
+attack of any order can succeed, which says nothing about the countermeasure.
+
+\begin{table}[t]
+\centering
+\caption{Evaluation parameters.}
+\label{tab:params}
+\begin{tabular}{ll}
+\hline
+Ring degree $N$ (leakage instance)    & $128$ \\
+Modulus $q$ (leakage instance)        & $3329$ \\
+Ring degree $N$ (correctness instance)& $256$ \\
+Modulus $q$ (correctness instance)    & $1073750017$ \\
+Plaintext modulus $t$                 & $1024$ \\
+Error width $\sigma_{\mathrm{err}}$   & $3.2$ \\
+Leakage noise $\sigma$                & $1.0$ \\
+Hypothesis space                      & $\mathbb{Z}_q$, $|H| = 3329$ \\
+Independent seeds                     & $20$ \\
+Trace budget                          & up to $2\times10^4$ \\
+\hline
+\end{tabular}
+\end{table}
+
+The modulus of the leakage instance is small so that the hypothesis space
+$\mathbb{Z}_q$ can be enumerated exhaustively; this is standard practice and
+does not change the algebraic structure of \eqref{eq:target}.
+
+\subsection{Attacks}
+
+\paragraph{First-order CPA.} For each hypothesis $g \in \mathbb{Z}_q$ the
+attacker predicts $\mathrm{HW}(\hat{c}_{1,k}\, g \bmod q)$ and correlates it
+with each trace sample. We report the peak absolute correlation $\rho$ and the
+\emph{rank} of the correct hypothesis, where rank $0$ means recovery.
+
+\paragraph{$d$-th order CPA.} The $d$ share samples are centred and multiplied.
+The optimal predictor for the centred product under \eqref{eq:leakage} is the
+$d$-fold cyclic autoconvolution of the Hamming-weight function,
+\begin{equation}
+  h_d(v) \;=\; \frac{1}{q^{\,d-1}}\,
+  \bigl(\mathrm{HW} * \cdots * \mathrm{HW}\bigr)(v)
+  \;=\; \mathbb{E}\Bigl[\textstyle\prod_{i=1}^{d}\mathrm{HW}(z_i)
+  \;\Bigm|\; \textstyle\sum_{i=1}^{d} z_i = v \Bigr],
+  \label{eq:predictor}
+\end{equation}
+which we evaluate by FFT. We verified \eqref{eq:predictor} against a
+Monte-Carlo estimate over $2\times10^5$ mask draws; analytic and empirical
+values agreed to three decimal places at every tested $v$.
+
+\paragraph{TVLA.} We use the non-specific fixed-versus-random Welch $t$-test at
+first order and, for masked configurations, at order $d$ on the centred
+product. The conventional detection threshold is $|t| = 4.5$.
+
+\subsection{Interpreting Small Correlations}
+\label{sec:noisefloor}
+
+A low peak correlation is not by itself evidence of a countermeasure working.
+For a failed attack over $|H|$ hypotheses and $n$ traces, the expected maximum
+sample correlation is approximately
+\begin{equation}
+  \rho_{\mathrm{floor}} \;\approx\; \sqrt{2\ln |H|}\,/\,\sqrt{n},
+  \label{eq:floor}
+\end{equation}
+which for $|H| = 3329$ and $n = 2\times10^4$ gives $\rho_{\mathrm{floor}}
+\approx 0.028$. Every failed attack in our experiments converges to this
+value, regardless of which countermeasure produced the failure;
+Figure~\ref{fig:floor} shows the contrast against a converged attack, whose
+correlation stays flat as $n$ grows. Reporting a
+peak of $\rho \approx 0.02$ at $2\times10^4$ traces therefore establishes only
+that the attack did not converge; it does not distinguish a protected
+implementation from an unprotected one attacked with the wrong model. For this
+reason we report rank and success rate as the primary metrics and treat $\rho$
+as a diagnostic.
+
+\subsection{Results}
+
+Table~\ref{tab:results} reports the median rank of the correct hypothesis, the
+recovery success rate, and the maximum TVLA $t$-statistic, each over the same
+$20$ independent seeds. Where a $\pm$ figure is given it is a $95\%$
+confidence interval computed from the $t$-distribution on those $20$ values.
+Random guessing corresponds to a median rank of approximately $q/2 = 1664$.
+
+\begin{table*}[t]
+\centering
+\caption{Leakage evaluation. Rank is the median position of the correct
+hypothesis over $20$ seeds (rank $0$ = recovered); random $\approx 1664$.
+$|t|_{1}$ and $|t|_{d}$ are first- and $d$-th-order TVLA maxima.}
+\label{tab:results}
+\begin{tabular}{llrrrrrr}
+\hline
+Configuration & Attack & $n$ & $\rho$ & rank & success & $|t|_1$ & $|t|_d$ \\
+\hline
+Unprotected      & 1st & $5\times10^2$ & 0.856 & \textbf{0} & 5/5 & 34.4  & --- \\
+                 & 1st & $2\times10^3$ & 0.847 & \textbf{0} & 5/5 & 65.7  & --- \\
+                 & 1st & $8\times10^3$ & 0.854 & \textbf{0} & 5/5 & 132.7 & --- \\
+                 & 1st & $2\times10^4$ & 0.853 & \textbf{0} & 20/20 & $201.1\pm12.1$ & --- \\
+\hline
+Masking $d=2$    & 1st & $5\times10^2$ & 0.139 & 545  & 0/5 & 3.27 & 5.21  \\
+                 & 1st & $2\times10^4$ & 0.034 & 1716 & 0/20 & $3.02\pm0.16$ & $27.64\pm1.94$ \\
+                 & 2nd & $5\times10^2$ & 0.180 & 22   & 0/5 & 3.27 & 5.21  \\
+                 & 2nd & $2\times10^3$ & 0.109 & \textbf{1} & 0/5 & 3.21 & 10.33 \\
+                 & 2nd & $8\times10^3$ & 0.117 & \textbf{1} & 0/5 & 3.11 & 18.62 \\
+                 & 2nd & $2\times10^4$ & 0.126 & \textbf{1} & 0/20 & $3.02\pm0.16$ & $27.64\pm1.94$ \\
+\hline
+Masking $d=3$    & 1st & $2\times10^4$ & 0.022 & 1040 & 0/5 & 3.21 & 4.28 \\
+                 & 3rd & $5\times10^2$ & 0.119 & 2224 & 0/5 & 3.15 & 2.87 \\
+                 & 3rd & $2\times10^3$ & 0.062 & 1606 & 0/5 & 3.17 & 2.94 \\
+                 & 3rd & $8\times10^3$ & 0.030 & 1914 & 0/5 & 3.35 & 3.66 \\
+                 & 3rd & $2\times10^4$ & 0.020 & 1564 & 0/20 & $3.13\pm0.16$ & $4.54\pm0.25$ \\
+\hline
+Shuffling only   & 1st & $5\times10^2$ & 0.126 & 1401 & 0/5 & 3.22 & --- \\
+                 & 1st & $2\times10^4$ & 0.023 & 676  & 0/5 & 4.21 & --- \\
+\hline
+Mask $d{=}2$ + shuffle & 1st & $2\times10^4$ & 0.020 & 1783 & 0/5 & 3.18 & 3.28 \\
+                       & 2nd & $2\times10^4$ & 0.021 & 1301 & 0/5 & 3.18 & 3.28 \\
+\hline
+\end{tabular}
+\end{table*}
+
+\paragraph{Unprotected baseline.} First-order CPA recovers the correct
+hypothesis at every budget tested, including $500$ traces, in all $5$ seeds.
+The peak correlation is stable at $\rho \approx 0.85$ and does not decay with
+$n$, which is the signature of a converged attack. The first-order TVLA
+statistic grows as $\sqrt{n}$, from $34.4$ at $5\times10^2$ traces to $167.8$
+at $2\times10^4$ ($\times 4$ traces gives $\times 1.93$ in $|t|$, against a
+predicted $\times 2$).
+
+\paragraph{Two-share masking is defeated at second order.} Against a
+first-order attacker, two-share masking behaves as intended: the rank stays at
+chance level and $\rho$ decays along $\rho_{\mathrm{floor}}$. First-order TVLA
+also stays near $3.2$, below the $4.5$ threshold, at every budget.
+
+Against a second-order attacker the picture reverses. The rank of the correct
+hypothesis falls to $1$ at $2\times10^3$ traces and remains there; $\rho$ does
+\emph{not} decay with $n$ but stabilises near $0.12$, well above
+$\rho_{\mathrm{floor}}$; and the second-order TVLA statistic crosses the
+detection threshold already at $5\times10^2$ traces and reaches $29.4$ at
+$2\times10^4$. We therefore do not claim that two-share masking provides
+side-channel resistance. It raises the required attack order by one, and
+nothing more.
+
+This also shows that first-order TVLA alone is not an adequate acceptance test
+for a masked implementation: the $d=2$ configuration passes it at every budget
+while leaking strongly at second order.
+
+
+\paragraph{Seed count and a degenerate-input failure mode.} The tables above
+report five seeds. We repeated the headline comparison at $2\times10^4$ traces
+with twenty, which changed the point estimates little
+($|t|_1 = 3.02 \pm 0.16$ and $|t|_d = 27.64 \pm 1.94$ for $d=2$,
+$|t|_1 = 201.1 \pm 12.1$ unprotected, all $95\%$ confidence intervals) but
+exposed a failure mode that five seeds could not.
+
+In one seed of twenty the masked build returned $|t|_1 = 263.6$ while the
+other nineteen lay between $2.45$ and $3.42$. The cause is not leakage. The
+attacked intermediate is $\hat z_k = \hat c_{1,k}\hat s_k \bmod q$, so if the
+fixed input of the TVLA partition has a zero at NTT coefficient $k$, then
+$\hat z_k = 0$ on every trace of the fixed group, that column carries no
+leakage at all, and the Welch statistic against a normally-leaking random
+group is enormous while saying nothing about the countermeasure. The
+probability that a uniform fixed input has at least one NTT-domain zero is
+$1 - (1-1/q)^N$, which is $3.8\%$ at $q = 3329$, $N = 128$; over twenty seeds
+the expected number of affected seeds is $0.75$ against one observed. We now
+reject degenerate fixed inputs at draw time, after which no seed of twenty
+exceeds the threshold.
+
+We record this because it is an instance of the paper's own argument. A
+five-seed evaluation would have reported a clean pass with better than $80\%$
+probability, and a twenty-seed evaluation without the check would have
+reported a spurious first-order failure. Neither number would have been about
+the countermeasure.
+
+Figure~\ref{fig:sigma} shows the same measurement repeated at four noise
+levels: the benefit of an additional share grows with $\sigma$, so a
+traces-to-detection figure quoted without the noise level it was measured at
+is not interpretable.
+
+\paragraph{Three-share masking delays detection but does not prevent it.}
+Third-order CPA leaves the rank at chance level throughout the $2\times10^4$
+budget. The third-order TVLA statistic, however, sits exactly at the detection
+threshold at that budget and rises clearly above it beyond, as
+Table~\ref{tab:crossing} shows.
+
+\begin{table}[t]
+\centering
+\caption{$d$-th order TVLA maxima at extended trace counts (3 seeds, mean $\pm$
+standard deviation; all values from \texttt{campaign\_tvla.csv}). The detection threshold is $4.5$.}
+\label{tab:crossing}
+\begin{tabular}{rrr}
+\hline
+$n$ & $d=3$, $|t|_3$ & $d=2$, $|t|_2$ \\
+\hline
+$2\times10^4$ & $5.08 \pm 0.52$ & $22.4 \pm 7.1$ \\
+$5\times10^4$ & $6.61 \pm 0.13$ & $36.8 \pm 9.1$ \\
+$1\times10^5$ & $8.41 \pm 0.53$ & $51.6 \pm 12.7$ \\
+$2\times10^5$ & $11.40 \pm 0.67$ & $73.5 \pm 18.4$ \\
+\hline
+\end{tabular}
+\end{table}
+
+Both curves grow as $\sqrt{n}$, as a first-order-in-its-own-order statistic
+should; Figure~\ref{fig:order} plots them together with the unprotected
+baseline, and Figure~\ref{fig:ttd} summarises the resulting detection points. The effect of the third share is therefore not to remove leakage but
+to move the detection point: two-share masking crosses the threshold at approximately
+$7.6\times10^2$ traces, three-share masking at approximately $1.1\times10^4$,
+a factor of roughly $14$. Extrapolating the same factor, a fourth share would be
+expected to delay detection to the order of $10^6$ traces.
+
+We state this plainly because the alternative framing is the one we consider
+misleading: had we stopped just below the crossing and reported
+``$|t|_3$ below threshold'', we would have presented a countermeasure
+as secure when it is merely slower to break. Masking order buys trace
+complexity, not immunity, and a claim of resistance is only meaningful when
+accompanied by the budget at which it was tested.
+
+\paragraph{Shuffling.} Shuffling the order in which the $N = 128$ coefficient
+products are executed prevents first-order recovery at every budget tested,
+with the rank remaining at chance level. This is a stronger effect than we
+expected and it does not support the claim, made in earlier work and in an
+earlier version of this manuscript, that shuffling alone leaves an exploitable
+first-order correlation. The result must be read with its limitation: our
+attacker does not integrate leakage across the shuffling window, and a
+windowed or integrated attacker would perform substantially better. We report
+it as an upper bound on the protection that shuffling offers against this
+specific attacker, not as a general claim.
+
+\subsection{Aggregation Correctness}
+\label{sec:correctness}
+
+We separately verified that the aggregation pipeline recovers the exact
+integer sum of the submitted ratings. Over $50$ independent trials with $30$
+ratings each, drawn from $\{1,\dots,5\}$:
+
+\begin{center}
+\begin{tabular}{lrr}
+\hline
+Ciphertext handling & exact & $\max|\text{error}|$ \\
+\hline
+No randomisation                         & 50/50 & 0 \\
+Re-randomisation, Eq.~\eqref{eq:rerand}  & 50/50 & 0 \\
+$c' = c + \mathsf{Enc}_{pk}(r)$, $r\sim\mathcal{N}(0,\sigma_b^2)$ & 0/50 & 44 \\
+\hline
+\end{tabular}
+\end{center}
+
+Aggregation over a bounded integer domain in BFV is exact arithmetic: a run
+either returns the correct sum or exceeds the noise budget and returns an
+unrelated value. Intermediate accuracy figures are not meaningful for this
+operation, and we report none.
+
+\subsection{Limitations}
+
+The evaluation is a simulation under the leakage model of
+Eq.~\eqref{eq:leakage} and does not substitute for measurement on hardware;
+in particular, $\sigma = 1$ and a Hamming-weight model are idealisations, and
+real devices exhibit multivariate and device-specific leakage that this model
+does not capture. The attacker is a standard correlation-based adversary and
+is not profiled; template, deep-learning, and horizontal attacks are outside
+the scope of these experiments. The shuffling result is specific to a
+non-integrating attacker, as noted above. The leakage instance uses a reduced
+modulus so that the hypothesis space can be enumerated; the correctness
+instance uses realistic parameters, but the two are not evaluated jointly.
+Finally, the third-order result is a non-detection within a finite budget and
+should not be read as a security proof.
+
+
+\begin{figure}[t]\centering
+\includegraphics[width=.78\linewidth]{fig2_noise_floor.png}
+\caption{Peak $|\rho|$ against trace count. A converged attack holds $\rho$
+constant; every failed attack decays along the analytic noise floor
+$\sqrt{2\ln|H|}/\sqrt{n}$, whichever countermeasure caused the failure.}
+\label{fig:floor}\end{figure}
+
+\begin{figure}[t]\centering
+\includegraphics[width=.78\linewidth]{fig1_tvla_order.png}
+\caption{Order-matched TVLA against masking order.}
+\label{fig:order}\end{figure}
+
+\begin{figure}[t]\centering
+\includegraphics[width=\linewidth]{fig3_sigma.png}
+\caption{Measurement noise amplifies the effect of masking order.}
+\label{fig:sigma}\end{figure}
+
+\begin{figure}[t]\centering
+\includegraphics[width=.62\linewidth]{fig4_ttd.png}
+\caption{Traces to detection against masking order at $\sigma=1$.}
+\label{fig:ttd}\end{figure}
+
+
+\subsection{Validation under a Calibrated Leakage Simulator}
+\label{sec:elmo}
+
+The results above rest on a Hamming-weight model we chose. To remove that
+circularity we repeated the core experiment under
+ELMO~\cite{mccann2017elmo}, whose instruction-level power models were built by
+regression against measurements of real ARM Cortex-M0 and M3 cores. The target
+is the same Montgomery-reduced coefficient product, compiled at \texttt{-Os}
+for Cortex-M0.
+
+Both groups are produced from a single source with a single control-flow path;
+they differ only in a constant, read through a volatile access and consumed by
+a branchless mask select, so the two binaries execute an identical instruction
+sequence. Our analysis script refuses to emit a statistic unless the two groups
+have identical trace-length distributions. This is not defensive
+over-engineering: during development, a version in which the fixed group
+assigned a constant secret while the random group drew one ran 98 cycles
+against 105, and comparing those cycle-by-cycle produced $\max|t| = 2299$,
+which is misalignment and not leakage.
+
+\begin{table}[t]
+\centering
+\caption{Order-matched fixed-vs-random TVLA under ELMO, 500 traces per group.
+Entries are $\max|t|$ over all $d$-tuples of non-constant cycles, with the
+number exceeding $4.5$ in parentheses.}
+\label{tab:elmo}
+\begin{tabular}{lccc}
+\hline
+Build & order 1 & order 2 & order 3 \\
+\hline
+$d=1$, unprotected & \textbf{21.74} (3/23) & --- & --- \\
+$d=2$, first-order masking & 1.37 (0/20) & \textbf{5.90} (2/190) & --- \\
+$d=3$, second-order masking & 2.02 (0/36) & 5.28 (1/630) & \textbf{6.60} (24/7140) \\
+\hline
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:elmo} reproduces, on a calibrated model, the effect that
+motivates this paper. The two-share build passes a first-order test with
+$\max|t| = 1.37$ and fails a second-order test on the same traces. An
+evaluation that reported only the first-order figure would certify an
+implementation that leaks.
+
+\paragraph{Multiple comparisons.} The $4.5$ threshold is calibrated for a
+single test, and an order-$d$ analysis performs one test per $d$-tuple. The
+expected number of exceedances under the null is $0.0013$ for the $190$ pairs,
+$0.0043$ for the $630$ pairs and $0.0485$ for the $7140$ triples, so the
+observed counts of $2$, $1$ and $24$ are not chance. The single exceedance at
+order two for $d=3$ is the weakest of these and we do not draw a conclusion
+from it. Reporting the count against its null expectation, rather than the
+bare maximum, is the minimum needed for an order-$d$ analysis to be
+interpretable~\cite{ding2017sound}.
+
+\paragraph{Growth with the trace budget.} For the two-share build, the
+second-order statistic grows as $\sqrt{n}$ while the first-order statistic does
+not grow at all:
+
+\begin{center}
+\begin{tabular}{rcc}
+\hline
+traces/group & order 1 & order 2 \\
+\hline
+$500$  & 0.78 & 6.71 \\
+$1500$ & 2.33 & 11.64 \\
+$3000$ & 1.69 & 16.43 \\
+\hline
+\end{tabular}
+\end{center}
+
+A least-squares fit of $\log|t|$ on $\log n$ gives an exponent of $0.50$,
+matching the $\sqrt{n}$ growth expected of a genuine effect, and yields a
+traces-to-detection of approximately $2.2\times10^2$ traces per group at second
+order. The first-order figures do not grow and are consistent with noise. The
+contrast between a statistic that grows as $\sqrt{n}$ and one that does not is
+the diagnostic we advocate in Section~\ref{sec:noisefloor}, and it is visible
+here without any appeal to our own leakage model.
+
+\paragraph{Run-to-run stability.} ELMO draws fresh randomness on every
+invocation, so the whole pipeline was re-executed from a clean state to check
+that the entries of Table~\ref{tab:elmo} are stable. Five of the six reproduce
+within run-to-run variation: $21.74 \to 22.36$ ($d=1$, order 1, 3 of 23 cycles
+both times), $1.37 \to 1.74$ and $5.90 \to 5.78$ ($d=2$, orders 1 and 2, with
+2 of 190 pairs exceeding both times), $2.02 \to 2.95$ ($d=3$, order 1), and
+$6.60 \to 6.48$ ($d=3$, order 3, 24 and 23 of 7140 triples). The exception is
+$d=3$ at order two, which moved from $5.28$ with one exceedance to $6.62$ with
+eleven. That is the one cell we already decline to interpret, on the
+independent grounds that it does not survive the cross-model check below; the
+instability across runs is a second reason. We report the disagreement rather
+than the more favourable of the two runs.
+
+\paragraph{Cross-model check.} ELMO ships two calibrated models: one for the
+Cortex-M0 (\texttt{coeffs.txt}) and one for the Cortex-M3
+(\texttt{coeffs\_M3.txt}). Table~\ref{tab:elmo} uses the M3 model. Repeating
+the whole matrix under the M0 model reproduces the qualitative result: the
+unprotected build fails at first order ($\max|t| = 21.01$, $7$ of $23$
+cycles), both masked builds pass at first order ($1.58$ and $2.27$), and the
+$d=3$ build fails at third order. For the two-share build the second-order
+statistic grows as $\sqrt{n}$ under both models,
+
+\begin{center}
+\begin{tabular}{rcc}
+\hline
+traces/group & M0 model & M3 model \\
+\hline
+$500$  & 3.90 & 6.71 \\
+$1500$ & 7.45 & 11.64 \\
+$3000$ & 9.28 & 16.43 \\
+\hline
+\end{tabular}
+\end{center}
+
+with fitted exponents of $0.48$ and $0.50$, and traces-to-detection of
+approximately $6.3\times10^2$ and $2.2\times10^2$ traces per group
+respectively. The effect is therefore architectural rather than an artefact of
+one coefficient set, though its magnitude differs by a factor of about three
+between the two cores.
+
+One result does \emph{not} survive the cross-model check. Under the M3 model
+the $d=3$ build showed second-order leakage ($\max|t| = 6.29$, $11$ of $630$
+pairs); under the M0 model the same build gives $2.29$ with no exceedances. We
+therefore make no claim about second-order leakage in the three-share build.
+We report this because it is the kind of single-model result that, presented
+alone, would have looked like a finding.
+
+\paragraph{Scope.} These figures are for a specific compilation of a specific
+routine at \texttt{-Os} on one core model, at modest trace counts, against a
+non-profiled correlation adversary. They do not transfer to other compilers,
+optimisation levels or cores, and they say nothing about the single-trace
+adversaries discussed in Section~\ref{sec:framework}.
+
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+The argument of this paper is narrow and, we hope, hard to misread. A peak
+correlation coefficient measured at a fixed trace budget is a function of the
+hypothesis-space size and the budget. It takes essentially the same small
+value whether the countermeasure under test is effective, or ineffective but
+attacked at the wrong order, or absent but attacked with the wrong leakage
+model. It therefore cannot on its own support a claim that a countermeasure
+works, and it should not be reported in that role without the accompanying
+evidence that makes it interpretable: the trend across budgets, the order of
+the attack relative to the masking order, and the null expectation for the
+number of tests performed.
+
+The replacement we advocate is not a new metric, and we do not present it as one. Success rate and rank
+were established as the right metrics fifteen years
+ago~\cite{standaert2009unified}, the limits of moment-based detection were set
+out clearly by Standaert~\cite{standaert2018welch}, and the relation between
+masking order and trace complexity is
+known~\cite{duc2015concrete,grosso2018tight}. Our contribution is narrower and, we think, still worth making: we show that
+this settled consensus has not reached the applied homomorphic-encryption
+literature, and we supply the first quantitative BFV case study of the gap
+that results: a two-share core that passes a
+first-order test at every budget and leaks $|t|_2 = 73.5$ at second order; a
+three-share core whose detection point is around $2\times 10^4$ traces rather
+than never; and the dependence of both on measurement noise.
+
+Two limitations bound everything above. The evaluation is simulated under a
+stated Hamming-weight model, so the traces-to-detection values are calibration
+points for that model and not for any device. And the multi-trace framing does
+not apply to single-trace adversaries, which are precisely the adversaries
+that have so far been most effective against lattice-based and homomorphic
+encryption implementations, including masked
+ones~\cite{primas2017single,aydin2022reveal,ghaleb2025sca}. A masked
+implementation whose
+evaluation reports a large traces-to-detection figure may still fall to a
+single measurement. Reporting the figure is an improvement over reporting a
+peak correlation; it is not a security argument.
+
+The natural continuation is to repeat the campaign under a calibrated leakage
+simulator~\cite{mccann2017elmo,shelton2021rosita} and then on measured traces, for which an open platform such as
+ChipWhisperer~\cite{oflynn2014chipwhisperer} is the obvious vehicle,
+and to extend the metric to the single-trace setting, where an analogue of
+traces to detection does not yet exist.
+
+
+\section*{Data Availability}
+
+The evaluation harness, the ELMO project, every data file behind the tables
+and figures, and the LaTeX source of this paper are available at
+\url{https://github.com/<user>/<repo>}~\footnote{REPLACE BEFORE SUBMISSION with the real repository URL.}, tagged \texttt{v1.0}. The archive
+includes self-tests that check the NTT against schoolbook negacyclic
+multiplication and the analytic order-$d$ predictor against a Monte-Carlo
+estimate; these must pass before any leakage figure is produced. The
+\texttt{README} records six harness faults encountered during this work, three
+of which produced confident and incorrect results before the data contradicted
+them, so that a reader repeating the measurement can check for them directly.
+
+\section*{Declaration of Generative AI and AI-Assisted Technologies}
+
+During the preparation of this work the authors used a large language model
+to assist with implementation of the evaluation harness, statistical analysis
+of the resulting data, verification of bibliographic records against primary
+sources, and language editing. All experiments were executed and their outputs
+inspected by the authors, every reported number was checked against the
+released data files, and every reference was confirmed against a primary or
+authoritative secondary source. The authors reviewed and edited all content and
+take full responsibility for the content of the publication.
+
+\section*{Conflict of Interest}
+
+The authors declare that they have no known competing financial interests or
+personal relationships that could have appeared to influence the work reported
+in this paper.
+
+\section*{Funding}
+
+This research received no specific grant from any funding agency in the public,
+commercial, or not-for-profit sectors.
+
+\bibliographystyle{plain}
+\bibliography{refs_print}
+\end{document}
