@@ -1,0 +1,26 @@
+--- a/code/sca_bfv.py
++++ b/code/sca_bfv.py
+@@ cpa() @@
+         v = (c[:, None] * g[None, :]) % q            # (n_traces, block)
+         H = predictor[v].astype(np.float32)
+         H -= H.mean(axis=0, keepdims=True)
+-        H /= (H.std(axis=0, keepdims=True) + 1e-12)
++        sd = H.std(axis=0, keepdims=True)
++        ok = (sd > 0).astype(np.float32)   # fault 6: constant prediction (g=0 at order d>=2)
++        H = H / (sd + 1e-12) * ok          # -> correlation 0, not amplified float32 residue
+         # (block, n_slots)
+         r = np.abs(H.T @ T) / n_traces
+
+Fault 6 (found during the JCS-26-0644 revision): the hypothesis g = 0 has a
+constant prediction h_d(0); after centring, its column is constant up to a
+float32 rounding residue (~ -5.7e-6 at d=2) whose std evaluates to exactly
+0, so the old guard divided by 1e-12 and the subsequent dot product was
+catastrophic cancellation, producing spurious |rho| between 12 and 759 that
+exceeded every genuine correlation. At first order HW(0) = 0 exactly, so
+first-order results were unaffected. The fix assigns zero correlation to
+zero-variance predictions.
+
+Note (campaign.py): tvla_batched centres each group's samples before the
+Welch test; at d = 1 this removes the fixed-vs-random mean difference the
+test is meant to detect, so the released campaign_tvla.csv d=1 rows are all
+zero. Use S.tvla for d = 1 (see data/campaign_tvla_d1.csv for the re-run).
