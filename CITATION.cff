@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+title: "Masked HE leakage evaluation: replication package"
+message: "If you use this software, please cite the accompanying paper."
+type: software
+authors:
+  - family-names: Vakil
+    given-names: Seyed Saeid
+    orcid: "https://orcid.org/0009-0009-1336-5045"
+    affiliation: "University of Qom"
+  - family-names: Farjami
+    given-names: Yaghoub
+    orcid: "https://orcid.org/0000-0003-1908-8826"
+    affiliation: "University of Qom"
+license: MIT
+version: "1.1.0"
+preferred-citation:
+  type: article
+  title: "Reconsidering Peak Correlation as a Security Metric for Masked Homomorphic Encryption Implementations"
+  authors:
+    - family-names: Vakil
+      given-names: Seyed Saeid
+    - family-names: Farjami
+      given-names: Yaghoub
